@@ -1,0 +1,29 @@
+rules_version = '2';
+
+// Each user can only read and write their own data under /users/{uid}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if signedIn(uid);
+      allow create, update: if signedIn(uid) && request.resource.data.keys().size() <= 20;
+
+      match /{collection}/{docId} {
+        function allowedCollection() {
+          return collection in ['subjects', 'topics', 'tasks', 'sessions', 'cards', 'exams'];
+        }
+        allow read, delete: if signedIn(uid) && allowedCollection();
+        allow create, update: if signedIn(uid) && allowedCollection()
+          && request.resource.data.keys().size() <= 20;
+      }
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
